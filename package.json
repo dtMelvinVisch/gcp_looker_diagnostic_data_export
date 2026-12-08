@@ -1,6 +1,6 @@
 {
   "name": "gcp-looker-diag",
-  "version": "1.0.0",
+  "version": "0.0.1-DEBUG",
   "private": true,
   "description": "Cloud Run function: Looker Query Performance Metrics to Dynatrace metrics and slow-query events",
   "main": "dist/index.js",

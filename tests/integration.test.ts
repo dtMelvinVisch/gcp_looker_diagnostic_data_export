@@ -3,17 +3,18 @@ import { loadConfig } from "../src/config";
 import { catalog, lookerFields } from "../src/catalog";
 import { runOnce, type RunDeps } from "../src/run";
 import type { State } from "../src/state";
+import { resetLookerCache } from "../src/looker";
 import { baseEnv } from "./helpers";
 
 const NOW = Date.UTC(2026, 10, 18, 10, 7, 30);
 const END = Date.UTC(2026, 10, 18, 10, 2, 0); // floor(now - 300 s) to the minute
-const cfg = loadConfig(baseEnv);
+const cfg = loadConfig({ ...baseEnv, LAG_SECONDS: "300" });
 const payload = { job: "overall", groups: ["overall"], events: true, windowMin: 1 };
 const json = (b: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(b), { status, headers });
 
 const goodRow = (id: number, secs: number, t = "2026-11-18 10:01:10") => ({
-  "history.created_time": t, "query.id": id, "query.model": "m", "query.view": "e", "history.source": "dashboard", "history.status": "complete",
-  "query.sql": "SELECT * FROM t WHERE email = 'a@b.com'", "query_performance_metrics.async_processing": secs, "query_performance_metrics.connection_held": 1,
+  "history.created_time": t, "query.id": id, "history.id": id, "query.model": "m", "query.view": "e", "history.source": "dashboard", "history.status": "complete",
+  "sql_text.text": "SELECT * FROM t WHERE email = 'a@b.com'", "query_performance_metrics.async_processing": secs, "query_performance_metrics.connection_held": 1,
   "query_performance_metrics.execute_main_query": 2, "query_performance_metrics.bi_engine_mode": null,
 });
 
@@ -42,7 +43,7 @@ function setup(over: { looker?: (body: any, url: string) => Response; metrics?: 
 }
 
 let t: ReturnType<typeof setup>;
-beforeEach(() => { t = setup(); });
+beforeEach(() => { resetLookerCache(); t = setup(); });
 
 describe("runOnce integration (mocked Looker + Dynatrace)", () => {
   it("happy path: queries Looker once, sends metrics + one slow event, advances watermark", async () => {
@@ -110,8 +111,8 @@ describe("runOnce integration (mocked Looker + Dynatrace)", () => {
   });
 
   it("unknown Looker field: clear error listing the field, no data query", async () => {
-    t = setup({ unknownField: "query.sql" });
-    await expect(runOnce(t.deps, cfg, payload)).rejects.toThrow(/query\.sql/);
+    t = setup({ unknownField: "sql_text.text" });
+    await expect(runOnce(t.deps, cfg, payload)).rejects.toThrow(/sql_text\.text/);
     expect(t.calls.some((c) => c.url.includes("/queries/run/json"))).toBe(false);
   });
 
@@ -209,5 +210,24 @@ describe("runOnce integration (mocked Looker + Dynatrace)", () => {
       expect(t.written).toEqual([END]);
       expect(t.logs.some((l) => String(l.message).includes("late-row check failed"))).toBe(true);
     });
+  });
+
+  it("warm instance: second run reuses token and field validation (1 Looker call)", async () => {
+    await runOnce(t.deps, cfg, payload);
+    const before = t.calls.length;
+    t.deps.now = () => NOW + 60_000;
+    await runOnce(t.deps, cfg, payload);
+    const second = t.calls.slice(before);
+    expect(second.filter((c) => c.url.endsWith("/login") || c.url.includes("/lookml_models/"))).toHaveLength(0);
+    expect(second.filter((c) => c.url.includes("/queries/run/json"))).toHaveLength(1);
+  });
+  it("re-logs in once when Looker answers 401 to a cached token", async () => {
+    await runOnce(t.deps, cfg, payload);
+    let n = 0;
+    t = setup({ looker: () => (n++ === 0 ? json({}, 401) : json([goodRow(1, 50)])) });
+    t.deps.now = () => NOW + 60_000;
+    const r = await runOnce(t.deps, cfg, payload);
+    expect(r.status).toBe("ok");
+    expect(t.calls.filter((c) => c.url.endsWith("/login"))).toHaveLength(1);
   });
 });

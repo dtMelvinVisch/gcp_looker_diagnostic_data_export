@@ -16,13 +16,15 @@ export function buildEvents(rows: Row[], resolve: (r: Row) => Record<string, str
     const secs = toNumber(row[metricField(catalog, cfg.slowField)]);
     if (!(secs > cfg.slowThresholdS)) continue;
     const qid = row[catalog.queryId];
+    // event.id identifies one execution (history.id); query.id is the reusable query definition.
+    const hid = row[catalog.historyId];
     const t = parseUtc(row[catalog.time]);
-    if (qid == null || qid === "" || Number.isNaN(t)) { dropped++; continue; }
-    const id = createHash("sha256").update(`${cfg.lookerInstance}|${qid}`).digest("hex").slice(0, 32);
+    if (hid == null || hid === "" || Number.isNaN(t)) { dropped++; continue; }
+    const id = createHash("sha256").update(`${cfg.lookerInstance}|${hid}`).digest("hex").slice(0, 32);
     if (events.has(id)) continue;
     const ev: DtEvent = {
       "event.id": id, "event.type": catalog.event.type, "event.provider": catalog.event.provider, "event.name": catalog.event.name,
-      timestamp: new Date(t).toISOString(), "looker.query.id": String(qid),
+      timestamp: new Date(t).toISOString(), "looker.query.id": String(qid ?? ""), "looker.history.id": String(hid),
       "looker.slow_query.field": cfg.slowField, "looker.slow_query.threshold_seconds": cfg.slowThresholdS,
       ...resolve(row),
     };

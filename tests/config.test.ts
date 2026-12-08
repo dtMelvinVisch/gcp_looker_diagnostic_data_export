@@ -7,7 +7,7 @@ describe("loadConfig", () => {
     const c = loadConfig(baseEnv);
     expect(c.slowField).toBe("async_processing");
     expect(c.slowThresholdS).toBe(30);
-    expect(c.lagS).toBe(300);
+    expect(c.lagS).toBe(420);
     expect(c.lookerBaseUrl).toBe("https://acme.cloud.looker.com");
     expect(c.region).toBe("europe-west9");
   });

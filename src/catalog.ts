@@ -4,7 +4,7 @@ import { join } from "path";
 export interface Metric { id: string; description: string }
 export interface Catalog {
   model: string; explore: string; metricPrefix: string; unit: string;
-  time: string; queryId: string; sql: string; biEngineMode: string;
+  time: string; queryId: string; historyId: string; sql: string; biEngineMode: string;
   dimensions: { name: string; field: string; description: string }[];
   constantDimensions: { name: string; description: string }[];
   event: { type: string; provider: string; name: string };
@@ -27,7 +27,7 @@ export const allMetricIds = (c: Catalog) => metricsOf(c, allGroups(c)).map((m) =
 /** Fields requested from Looker. Allow-list only: nothing user-related is ever requested. */
 export function queryFields(c: Catalog, groups: string[], events: boolean): string[] {
   const metrics = metricsOf(c, events ? allGroups(c) : groups).map((m) => m.field);
-  const extra = events ? [c.sql, c.biEngineMode] : [];
+  const extra = events ? [c.historyId, c.sql, c.biEngineMode] : [];
   return [...new Set([c.time, c.queryId, ...c.dimensions.map((d) => d.field), ...metrics, ...extra])];
 }
 export const lookerFields = (c: Catalog) => queryFields(c, allGroups(c), true);

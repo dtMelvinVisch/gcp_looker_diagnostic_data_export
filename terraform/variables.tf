@@ -52,3 +52,21 @@ variable "source_dir" {
   default     = ".."
   description = "Repository root holding src/, package.json, catalog.json."
 }
+
+variable "lag_seconds" {
+  type        = number
+  default     = 420
+  description = "Trailing lag before a minute is read. 420 suits a 5-minute Tequila copy; use >= 900 for a 10-minute Elite System Activity store (then max_catchup_min must be <= 43)."
+}
+
+variable "max_catchup_min" {
+  type        = number
+  default     = 50
+  description = "Largest backlog re-read after an outage. max_catchup_min * 60 + lag_seconds must stay <= 3480."
+}
+
+variable "request_timeout_ms" {
+  type        = number
+  default     = 25000
+  description = "Per-request timeout towards Looker/Dynatrace (capped by the 45 s run deadline)."
+}

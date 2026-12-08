@@ -21,7 +21,7 @@ describe("aggregate", () => {
     expect(points.filter((x) => x.key.endsWith("async_processing.duration"))).toHaveLength(2);
   });
   it("never uses query id or sql as a dimension and carries constants", () => {
-    const rows = [row("2026-11-18 10:00:05", 2, { "query.sql": "select 1" })];
+    const rows = [row("2026-11-18 10:00:05", 2, { "sql_text.text": "select 1" })];
     const { points } = aggregate(rows, makeDimResolver(rows, cfg, catalog), catalog, ["overall"]);
     const dims = Object.keys(points[0]!.dims).sort();
     expect(dims).toEqual(["gcp.project.id", "gcp.region", "looker.explore", "looker.instance", "looker.model", "looker.source", "looker.status"]);

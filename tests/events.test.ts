@@ -7,8 +7,8 @@ import { baseEnv } from "./helpers";
 
 const cfg = loadConfig(baseEnv);
 const row = (id: unknown, secs: number | null, extra: Record<string, unknown> = {}) => ({
-  "history.created_time": "2026-11-18 10:00:05", "query.id": id, "query.model": "m", "query.view": "e", "history.source": "dashboard", "history.status": "complete",
-  "query.sql": "SELECT * FROM t WHERE email = 'a@b.com' AND n = 99", "query_performance_metrics.async_processing": secs, "query_performance_metrics.execute_main_query": 3,
+  "history.created_time": "2026-11-18 10:00:05", "query.id": id, "history.id": id, "query.model": "m", "query.view": "e", "history.source": "dashboard", "history.status": "complete",
+  "sql_text.text": "SELECT * FROM t WHERE email = 'a@b.com' AND n = 99", "query_performance_metrics.async_processing": secs, "query_performance_metrics.execute_main_query": 3,
   "query_performance_metrics.bi_engine_mode": "FULL", "user.name": "Alice", "user.email": "alice@example.com", ...extra,
 });
 const ev = (rows: Record<string, unknown>[], c = cfg) => buildEvents(rows, makeDimResolver(rows, c, catalog), catalog, c);
@@ -31,7 +31,7 @@ describe("buildEvents", () => {
     expect(json).not.toMatch(/Alice|alice@|a@b\.com|n = 99/);
   });
   it("drops the SQL (fail-closed) when it cannot be masked", () => {
-    const e = ev([row(2, 45, { "query.sql": "SELECT 'unterminated" })]).events[0]!;
+    const e = ev([row(2, 45, { "sql_text.text": "SELECT 'unterminated" })]).events[0]!;
     expect(e).not.toHaveProperty("db.query.text");
     expect(e["looker.sql.masked"]).toBe(false);
     expect(JSON.stringify(e)).not.toMatch(/unterminated/);
@@ -42,7 +42,13 @@ describe("buildEvents", () => {
     expect(ev([row(7, 40)]).events[0]!["event.id"]).toBe(a.events[0]!["event.id"]);
     expect(ev([row(8, 40)]).events[0]!["event.id"]).not.toBe(a.events[0]!["event.id"]);
   });
-  it("skips rows without a query id", () => {
+  it("keys event.id on history.id: repeat executions of one query stay distinct", () => {
+    const r = ev([row(7, 40, { "history.id": 100 }), row(7, 40, { "history.id": 101 }), row(7, 40, { "history.id": 100 })]);
+    expect(r.events).toHaveLength(2);
+    expect(r.events[0]!["looker.query.id"]).toBe("7");
+    expect(new Set(r.events.map((e) => e["event.id"])).size).toBe(2);
+  });
+  it("skips rows without a history id", () => {
     const r = ev([row(null, 99)]);
     expect(r.events).toHaveLength(0);
     expect(r.dropped).toBe(1);

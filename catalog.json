@@ -6,7 +6,8 @@
   "unit": "Second",
   "time": "history.created_time",
   "queryId": "query.id",
-  "sql": "query.sql",
+  "historyId": "history.id",
+  "sql": "sql_text.text",
   "biEngineMode": "query_performance_metrics.bi_engine_mode",
   "dimensions": [
     {
@@ -75,7 +76,7 @@
           "description": "The time spent initializing the Explore before preparing the query."
         },
         {
-          "id": "explore_init_from_cache",
+          "id": "explore_init_cache",
           "description": "The time spent loading the Explore initialization from cache."
         },
         {
@@ -83,7 +84,7 @@
           "description": "The time spent loading and parsing the model."
         },
         {
-          "id": "model_init_from_cache",
+          "id": "model_init_cache",
           "description": "The time spent loading the model from cache."
         },
         {
@@ -148,7 +149,7 @@
           "description": "The time spent loading, processing and streaming the main query."
         },
         {
-          "id": "pdts",
+          "id": "pdt",
           "description": "The time spent building required persistent derived tables."
         },
         {
@@ -161,7 +162,7 @@
       "label": "Timings: Processing Results",
       "metrics": [
         {
-          "id": "postprocessing",
+          "id": "post_processing",
           "description": "The time spent postprocessing results after the connection closed."
         },
         {

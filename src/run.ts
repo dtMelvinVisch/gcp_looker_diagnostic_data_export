@@ -8,7 +8,7 @@ import { type Net, type Stats, newStats } from "./http";
 import { buildPayloads } from "./lineprotocol";
 import { countByMinute, detectLate } from "./late";
 import { type LogFn, createLogger } from "./log";
-import { login, queryRows, validateFields } from "./looker";
+import { queryRows, validateFields, withToken } from "./looker";
 import type { State } from "./state";
 
 export interface RunDeps {
@@ -37,12 +37,11 @@ export async function runOnce(deps: RunDeps, cfg: Config, p: Payload): Promise<{
   }
 
   const fields = queryFields(catalog, p.groups, p.events);
-  const token = await login(net, cfg);
-  await validateFields(net, cfg, token, catalog, fields);
+  await withToken(net, cfg, (token) => validateFields(net, cfg, token, catalog, fields));
 
   // One Looker query per window; if it hits the row limit, split the window in half (down to one minute) and recurse.
   const fetchWindow = async (a: number, b: number): Promise<Row[]> => {
-    const rows = await queryRows(net, cfg, token, catalog, fields, a, b);
+    const rows = await withToken(net, cfg, (token) => queryRows(net, cfg, token, catalog, fields, a, b));
     if (rows.length < cfg.rowLimit) return rows;
     if (b - a <= MIN) { stats.truncated++; log.error("row limit reached for a single minute, data truncated", { minute: new Date(a).toISOString(), limit: cfg.rowLimit }); return rows; }
     const mid = a + Math.max(1, Math.floor((b - a) / 2 / MIN)) * MIN;
@@ -88,7 +87,7 @@ export async function runOnce(deps: RunDeps, cfg: Config, p: Payload): Promise<{
     const recorded = Object.fromEntries(Object.entries(prior).filter(([k]) => Number(k) >= from && Number(k) < start));
     try {
       if (Object.keys(recorded).length) {
-        const again = await queryRows(net, cfg, token, catalog, [catalog.time, catalog.queryId], from, start);
+        const again = await withToken(net, cfg, (token) => queryRows(net, cfg, token, catalog, [catalog.time, catalog.queryId], from, start));
         if (again.length >= cfg.rowLimit) log.warn("late-row check skipped, row limit reached", { limit: cfg.rowLimit });
         else {
           const d = detectLate(recorded, countByMinute(again, catalog), deps.now());

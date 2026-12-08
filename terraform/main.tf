@@ -9,7 +9,7 @@ locals {
   jobs = {
     overall = { schedule = "* * * * *", body = { job = "overall", groups = ["overall"], events = true, windowMin = 1 } }
     detail = {
-      schedule = "*/5 * * * *"
+      schedule = "2-59/5 * * * *" # offset from overall (every minute) and from the */5 boundary
       body     = { job = "detail", groups = ["queue", "init", "running", "processing"], events = false, windowMin = 5, lateCheckMin = 30 }
     }
   }
@@ -159,6 +159,9 @@ resource "google_cloudfunctions2_function" "diag" {
       GCP_PROJECT_ID         = var.project_id
       STATE_BUCKET           = google_storage_bucket.state.name
       SLOW_QUERY_THRESHOLD_S = tostring(var.slow_query_threshold_s)
+      LAG_SECONDS            = tostring(var.lag_seconds)
+      MAX_CATCHUP_MIN        = tostring(var.max_catchup_min)
+      REQUEST_TIMEOUT_MS     = tostring(var.request_timeout_ms)
     }
 
     dynamic "secret_environment_variables" {

@@ -68,9 +68,9 @@ export function loadConfig(env: Env): Config {
     dtEnvUrl: safeUrl("DT_ENV_URL", env.DT_ENV_URL, problems, { suffixes }), dtToken: str("DT_TOKEN"),
     region: str("REGION"), project: str("GCP_PROJECT_ID"), stateBucket: str("STATE_BUCKET"),
     slowField, slowThresholdS: num("SLOW_QUERY_THRESHOLD_S", 30, 0, 86_400),
-    lagS: num("LAG_SECONDS", 300, 0, 3600), maxCatchupMin: num("MAX_CATCHUP_MIN", 50, 1, 58), maxSeries: num("MAX_SERIES", 500, 1, 10_000),
+    lagS: num("LAG_SECONDS", 420, 0, 3600), maxCatchupMin: num("MAX_CATCHUP_MIN", 50, 1, 58), maxSeries: num("MAX_SERIES", 500, 1, 10_000),
     rowLimit: num("ROW_LIMIT", 5000, 10, 50_000), maxDimValues: num("MAX_DIM_VALUES", 20, 1, 500),
-    requestTimeoutMs: num("REQUEST_TIMEOUT_MS", 15_000, 1000, 120_000), deadlineMs: num("RUN_DEADLINE_MS", 45_000, 5000, 3_000_000),
+    requestTimeoutMs: num("REQUEST_TIMEOUT_MS", 25_000, 1000, 120_000), deadlineMs: num("RUN_DEADLINE_MS", 45_000, 5000, 3_000_000),
     logLevel, secrets: [],
   };
   if (cfg.maxCatchupMin * 60 + cfg.lagS > 58 * 60) problems.push("MAX_CATCHUP_MIN plus LAG_SECONDS must stay within the 58 minutes Dynatrace accepts for metric timestamps");
