@@ -111,7 +111,7 @@ Run it for a few days, then set `LAG_SECONDS` above the largest `late_delay` you
 | `DT_ENV_URL` | required | e.g. `https://abc12345.live.dynatrace.com` (host must end in `DT_HOST_SUFFIXES`, default `.dynatrace.com`) |
 | `DT_HOST_SUFFIXES` | `.dynatrace.com` | comma-separated allow-list for the `DT_ENV_URL` host; set for managed/other domains (not exposed in Terraform; add it to `environment_variables`) |
 | `DT_TOKEN` | required | platform token, from Secret Manager |
-| `REGION`, `GCP_PROJECT_ID` | required | `gcp.region` / `gcp.project.id` dimensions (Paris: `europe-west9`); with `STATE_BACKEND=file`, `GCP_PROJECT_ID` is optional and defaults to `local` |
+| `REGION`, `GCP_PROJECT_ID` | required | The GCP project and region **where this function runs** (the source), not the Looker instance's project. Used only as the `gcp.project.id` / `gcp.region` dimensions (and to build the Cloud Trace path in logs); never to locate Looker, which is addressed by `LOOKER_BASE_URL`. Terraform sets them from `project_id` / `region` (Paris: `europe-west9`). With `STATE_BACKEND=file`, `GCP_PROJECT_ID` is optional and defaults to `local` |
 | `STATE_BUCKET` | required (`gcs` backend) | GCS bucket for watermarks |
 | `STATE_BACKEND` | `gcs` | `gcs` or `file` (local run, see [Run locally](#run-locally-no-gcp)) |
 | `STATE_DIR` | `/data` | directory for watermark files when `STATE_BACKEND=file` |
