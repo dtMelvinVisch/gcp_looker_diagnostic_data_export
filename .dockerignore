@@ -16,3 +16,5 @@ dt_assets
 *.md
 .DS_Store
 *.log
+local.env
+local.env.example

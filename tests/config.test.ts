@@ -11,6 +11,20 @@ describe("loadConfig", () => {
     expect(c.lookerBaseUrl).toBe("https://acme.cloud.looker.com");
     expect(c.region).toBe("europe-west9");
   });
+  it("file state backend needs neither STATE_BUCKET nor GCP_PROJECT_ID", () => {
+    const { STATE_BUCKET, GCP_PROJECT_ID, ...rest } = baseEnv;
+    const c = loadConfig({ ...rest, STATE_BACKEND: "file", STATE_DIR: "/tmp/x" });
+    expect(c.stateBackend).toBe("file");
+    expect(c.stateDir).toBe("/tmp/x");
+    expect(c.project).toBe("local");
+  });
+  it("gcs backend (default) still requires STATE_BUCKET and GCP_PROJECT_ID", () => {
+    const { STATE_BUCKET, GCP_PROJECT_ID, ...rest } = baseEnv;
+    expect(() => loadConfig(rest)).toThrow(/STATE_BUCKET.*GCP_PROJECT_ID|GCP_PROJECT_ID.*STATE_BUCKET/);
+  });
+  it("rejects an unknown STATE_BACKEND", () => {
+    expect(() => loadConfig({ ...baseEnv, STATE_BACKEND: "s3" })).toThrow(/STATE_BACKEND/);
+  });
   it("reports all problems at once, without secret values", () => {
     try {
       loadConfig({ ...baseEnv, DT_ENV_URL: "http://evil", LOOKER_CLIENT_SECRET: "", SLOW_QUERY_THRESHOLD_S: "abc", LOG_LEVEL: "loud" });

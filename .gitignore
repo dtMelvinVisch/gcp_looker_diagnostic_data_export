@@ -26,3 +26,6 @@ terraform/.terraform/
 terraform/.build/
 *.tfstate*
 terraform/terraform.tfvars
+
+# Local run env file
+local.env

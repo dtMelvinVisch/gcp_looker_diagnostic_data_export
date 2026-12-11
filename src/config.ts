@@ -9,7 +9,7 @@ export class ConfigError extends Error {
 export interface Config {
   lookerBaseUrl: string; lookerDeployment: "core" | "original"; lookerInstance: string; versionCaveat: boolean;
   lookerClientId: string; lookerClientSecret: string; lookerBypassCache: boolean;
-  dtEnvUrl: string; dtToken: string; region: string; project: string; stateBucket: string;
+  dtEnvUrl: string; dtToken: string; region: string; project: string; stateBackend: "gcs" | "file"; stateBucket: string; stateDir: string;
   slowField: string; slowThresholdS: number; lagS: number; maxCatchupMin: number; maxSeries: number; rowLimit: number; maxDimValues: number;
   requestTimeoutMs: number; deadlineMs: number; logLevel: Level; secrets: string[];
 }
@@ -52,6 +52,8 @@ export function loadConfig(env: Env): Config {
   };
   const deployment = (env.LOOKER_DEPLOYMENT ?? "core") as "core" | "original";
   if (deployment !== "core" && deployment !== "original") problems.push("LOOKER_DEPLOYMENT must be 'core' or 'original'");
+  const stateBackend = (env.STATE_BACKEND ?? "gcs") as "gcs" | "file";
+  if (stateBackend !== "gcs" && stateBackend !== "file") problems.push("STATE_BACKEND must be 'gcs' or 'file'");
   const logLevel = (env.LOG_LEVEL ?? "info") as Level;
   if (!LEVELS.includes(logLevel)) problems.push(`LOG_LEVEL must be one of ${LEVELS.join(", ")}`);
   const slowField = env.SLOW_QUERY_FIELD ?? "async_processing";
@@ -66,7 +68,10 @@ export function loadConfig(env: Env): Config {
     lookerClientId: str("LOOKER_CLIENT_ID"), lookerClientSecret: str("LOOKER_CLIENT_SECRET"),
     lookerBypassCache: (env.LOOKER_BYPASS_CACHE ?? "true") !== "false",
     dtEnvUrl: safeUrl("DT_ENV_URL", env.DT_ENV_URL, problems, { suffixes }), dtToken: str("DT_TOKEN"),
-    region: str("REGION"), project: str("GCP_PROJECT_ID"), stateBucket: str("STATE_BUCKET"),
+    region: str("REGION"),
+    // file backend = local run without GCP: no project or bucket needed
+    project: stateBackend === "file" ? (env.GCP_PROJECT_ID ?? "").trim() || "local" : str("GCP_PROJECT_ID"),
+    stateBackend, stateBucket: stateBackend === "gcs" ? str("STATE_BUCKET") : "", stateDir: (env.STATE_DIR ?? "/data").trim() || "/data",
     slowField, slowThresholdS: num("SLOW_QUERY_THRESHOLD_S", 30, 0, 86_400),
     lagS: num("LAG_SECONDS", 420, 0, 3600), maxCatchupMin: num("MAX_CATCHUP_MIN", 50, 1, 58), maxSeries: num("MAX_SERIES", 500, 1, 10_000),
     rowLimit: num("ROW_LIMIT", 5000, 10, 50_000), maxDimValues: num("MAX_DIM_VALUES", 20, 1, 500),

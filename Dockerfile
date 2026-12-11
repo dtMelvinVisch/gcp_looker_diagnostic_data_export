@@ -22,6 +22,10 @@ COPY --from=build /app/dist ./dist
 # catalog.json is read at runtime from the directory above dist/
 COPY catalog.json ./
 
+# Local mode (STATE_BACKEND=file) keeps watermarks here; mount a volume to persist them
+RUN mkdir /data && chown node:node /data
+VOLUME /data
+
 USER node
 EXPOSE 8080
 # package.json "main" (dist/index.js) is the function source; the target is set via FUNCTION_TARGET

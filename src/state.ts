@@ -1,3 +1,6 @@
+import { mkdir, readFile, rename, writeFile } from "fs/promises";
+import { join } from "path";
+
 export interface State {
   read(job: string): Promise<{ watermark: number | null; generation: string; counts?: Record<string, number> }>;
   /** Compare-and-set on the object generation. false = another run advanced the watermark first. */
@@ -32,6 +35,33 @@ export function createGcsState(fetchFn: F, bucket: string, timeoutMs = 10_000): 
       });
       if (r.status === 412) return false;
       if (!r.ok) throw new Error(`state write failed: HTTP ${r.status}`);
+      return true;
+    },
+  };
+}
+
+/** Local watermark per job in one JSON file (STATE_BACKEND=file). `generation` is a counter stored in the file; "0" = no file yet. */
+export function createFileState(dir: string): State {
+  const path = (job: string) => join(dir, `watermark-${job}.json`);
+  type Doc = { watermark?: number; counts?: Record<string, number>; generation?: number };
+  const load = async (job: string): Promise<Doc | null> => {
+    let text: string;
+    try { text = await readFile(path(job), "utf8"); } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return null; throw e; }
+    try { const j = JSON.parse(text); return j && typeof j === "object" ? (j as Doc) : {}; } catch { return {}; } // corrupt file: start over
+  };
+  const gen = (d: Doc | null) => (d ? String(Number.isInteger(d.generation) ? d.generation : 1) : "0");
+  return {
+    async read(job) {
+      const d = await load(job);
+      const w = Number(d?.watermark);
+      return { watermark: d && Number.isFinite(w) ? w : null, generation: gen(d), counts: d?.counts && typeof d.counts === "object" ? d.counts : undefined };
+    },
+    async write(job, watermark, generation, counts) {
+      if (gen(await load(job)) !== generation) return false;
+      await mkdir(dir, { recursive: true });
+      const tmp = `${path(job)}.${process.pid}.tmp`;
+      await writeFile(tmp, JSON.stringify({ watermark, counts, generation: Number(generation) + 1 }));
+      await rename(tmp, path(job));
       return true;
     },
   };

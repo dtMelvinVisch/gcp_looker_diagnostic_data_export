@@ -111,8 +111,11 @@ Run it for a few days, then set `LAG_SECONDS` above the largest `late_delay` you
 | `DT_ENV_URL` | required | e.g. `https://abc12345.live.dynatrace.com` (host must end in `DT_HOST_SUFFIXES`, default `.dynatrace.com`) |
 | `DT_HOST_SUFFIXES` | `.dynatrace.com` | comma-separated allow-list for the `DT_ENV_URL` host; set for managed/other domains (not exposed in Terraform; add it to `environment_variables`) |
 | `DT_TOKEN` | required | platform token, from Secret Manager |
-| `REGION`, `GCP_PROJECT_ID` | required | `gcp.region` / `gcp.project.id` dimensions (Paris: `europe-west9`) |
-| `STATE_BUCKET` | required | GCS bucket for watermarks |
+| `REGION`, `GCP_PROJECT_ID` | required | `gcp.region` / `gcp.project.id` dimensions (Paris: `europe-west9`); with `STATE_BACKEND=file`, `GCP_PROJECT_ID` is optional and defaults to `local` |
+| `STATE_BUCKET` | required (`gcs` backend) | GCS bucket for watermarks |
+| `STATE_BACKEND` | `gcs` | `gcs` or `file` (local run, see [Run locally](#run-locally-no-gcp)) |
+| `STATE_DIR` | `/data` | directory for watermark files when `STATE_BACKEND=file` |
+| `LOCAL_SCHEDULER` | – | `true` runs the `overall` and `detail` jobs on a built-in timer (local run only) |
 | `SLOW_QUERY_FIELD` / `SLOW_QUERY_THRESHOLD_S` | `async_processing` / `30` | strictly greater than the limit |
 | `LAG_SECONDS` | `300` | only closed minutes older than this are read (Explore data lag) |
 | `MAX_CATCHUP_MIN` | `50` | max backlog per run; `+LAG_SECONDS` must stay ≤ 58 min |
@@ -197,9 +200,21 @@ Alert on Cloud Run request errors for `looker-diag`; a failing run never advance
 - Runtime: `@google-cloud/functions-framework`, the entrypoint contract for Cloud Run functions . Everything else is native `fetch` (Looker, Dynatrace, GCS JSON API with the metadata-server token), hand-built line protocol and event JSON.
 - Dev only: `typescript`, `@types/node`, `vitest`.
 
+## Run locally (no GCP)
+
+The same image runs without GCP: watermarks go to files in a mounted volume (`STATE_BACKEND=file`) and a built-in timer replaces Cloud Scheduler (`LOCAL_SCHEDULER=true`, same `overall` every minute and `detail` at minutes 2,7,12,... jobs as Terraform). No bucket, Secret Manager or metadata server is used.
+
+```bash
+cp local.env.example local.env      # fill in Looker and Dynatrace values (local.env is gitignored)
+podman build -t gcp-looker-diag .   # or docker build
+podman run --rm --name lkr -v lkr-data:/data --env-file local.env gcp-looker-diag
+```
+
+Watermarks survive restarts as long as the volume does. Run a single instance only (no HA, state is as durable as the volume). The HTTP endpoint on port 8080 still accepts manual POSTs with a job payload.
+
 ## Develop
 
-There is no local run mode: the function stores its watermark through the GCP metadata server, so `npm test` (mocked Looker, Dynatrace and state) is the local path and real runs happen in GCP via Terraform.
+`npm test` (mocked Looker, Dynatrace and state) is the development path. Real runs happen in GCP via Terraform, or locally in a container (see [Run locally](#run-locally-no-gcp)).
 
 ```bash
 npm install
