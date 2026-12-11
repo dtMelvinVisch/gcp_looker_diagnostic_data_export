@@ -38,4 +38,4 @@ One run, in order (`src/run.ts`):
 
 - No SDKs: Looker, Dynatrace and GCS are called with native `fetch` (`http.ts` adds retries with jittered backoff, `Retry-After`, a run deadline and a per-request timeout). The only runtime dependency is `@google-cloud/functions-framework`. Keep it that way.
 - URL handling is strict (https only, no IP literals, localhost or `.internal`, Dynatrace host suffix allow-list, no redirects). Config problems are reported by name only, never by value; log values are scrubbed (`log.ts`), so never log tokens or unmasked SQL.
-- Releases are git tags like `v0.0.2-DEBUG`, each with a GitHub pre-release. `package.json` is still at `0.0.1-DEBUG`, so bump it only if asked.
+- Releases are git tags like `v0.0.3-DEBUG`, each with a GitHub pre-release. The `package.json` / `package-lock.json` version is bumped to match only when asked.
